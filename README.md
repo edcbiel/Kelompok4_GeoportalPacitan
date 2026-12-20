@@ -180,7 +180,7 @@ Yang diuji: WMS GetCapabilities dan GetMap, WFS GetFeature (dengan dan tanpa fil
 | Permukiman | Badan Informasi Geospasial | 2017 | EPSG:32749 | Mengikuti ketentuan BIG |
 | Fasilitas kesehatan | Badan Informasi Geospasial | 2022 | EPSG:32749 | Mengikuti ketentuan BIG |
 | Indeks bahaya (7 raster) | BNPB, InaRISK | 2026 | EPSG:3395 | Mengikuti disclaimer InaRISK |
-| Analisis multibencana | Olahan Kelompok 5 | 2026 | EPSG:32749 | Memperhatikan ketentuan data asal |
+| Analisis multibencana | Olahan Kelompok 4 | 2026 | EPSG:32749 | Memperhatikan ketentuan data asal |
 
 ## Relasi Data
 
