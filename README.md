@@ -50,16 +50,36 @@ Hasil analisis bisa diunduh sebagai CSV atau GeoJSON.
 ## Struktur Folder
 
 ```
-Geoportal_Pacitan/
-├── app.R               # Aplikasi utama (UI dan server)
-├── config.R            # Koneksi ke database
-├── data.R              # Ambil data vektor dari PostGIS
-├── raster.R            # Ambil raster dari PostGIS untuk Leaflet
-├── uji_ogc_klien.R     # Skrip uji layanan WMS, WFS, WCS
-├── manifest.json       # Dipakai saat deploy
-├── hasil_klien/        # Hasil keluaran uji_ogc_klien.R
-├── .env                # Setting database lokal (tidak di-commit)
-└── Geoportal_Pacitan.Rproj
+mini-geoportal/
+├── README.md
+├── app/                       # Aplikasi R Shiny
+│   ├── app.R                  # Aplikasi utama (UI dan server)
+│   ├── config.R               # Koneksi ke database
+│   ├── data.R                 # Ambil data vektor dari PostGIS
+│   ├── raster.R               # Ambil raster dari PostGIS untuk Leaflet
+│   ├── manifest.json          # Daftar file dan package untuk deploy
+│   └── .env                   # Setting database lokal (tidak di-commit)
+├── database/
+│   ├── create_tables.sql      # Struktur tabel, index, dan fungsi SQL
+│   ├── queries.sql            # Query spasial utama
+│   └── backup.dump            # Cadangan database (pg_dump -Fc)
+├── data/
+│   ├── sumber_data.csv        # Sumber setiap dataset
+│   └── metadata.csv           # Metadata dataset
+├── geoserver/
+│   ├── panduan_layanan.md     # Panduan layanan OGC
+│   └── sld/                   # Gaya (SLD) layer raster
+└── docs/
+    ├── erd.png, arsitektur.png, laporan_akhir.pdf
+    ├── checklist_uji_layanan.md, persona_user_story.md
+    └── hasil_uji/             # Hasil uji layanan, kinerja, SUS, dan QA
+```
+
+## Arsitektur
+
+```
+Sumber data (BIG, BNPB/InaRISK) -> audit -> PostgreSQL/PostGIS -> aplikasi R Shiny -> pengguna
+                                                           \-> GeoServer (WMS, WFS, WCS) -> QGIS / klien OGC
 ```
 
 ## Cara Menjalankan
@@ -81,7 +101,7 @@ install.packages(c(
 
 ### 3. Buat file `.env`
 
-Buat file bernama `.env` di folder yang sama dengan `app.R`, lalu isi sesuai database kamu:
+Buat file bernama `.env` di folder `app/` (sejajar dengan `app.R`), lalu isi sesuai database kamu:
 
 ```
 PGHOST=localhost
@@ -107,10 +127,10 @@ GEOSERVER_WS=Pacitan
 
 ### 5. Jalankan aplikasi
 
-Buka `Geoportal_Pacitan.Rproj` di RStudio, lalu di Console:
+Buka folder `mini-geoportal` di RStudio (File, Open Project, atau Session, Set Working Directory), lalu di Console:
 
 ```r
-shiny::runApp()
+shiny::runApp("app")
 ```
 
 Saat pertama dibuka, aplikasi memuat data dari PostGIS dulu, jadi tunggu beberapa detik.
@@ -137,6 +157,18 @@ Fungsi SQL yang dipanggil aplikasi:
 - `fn_faskes_terpapar`
 - `fn_ringkasan_kecamatan`
 
+## Query Spasial Utama
+
+| Pertanyaan | Fungsi SQL | Lokasi di kode |
+|---|---|---|
+| Permukiman mana yang berada dalam radius tertentu dari sebuah fasilitas kesehatan? | `fn_permukiman_dalam_radius` | `app/app.R` |
+| Berapa luas permukiman di zona bahaya tinggi? | `fn_keterpaparan_permukiman` | `app/app.R` |
+| Zona mana yang terpapar bahaya tinggi? | `fn_zona_terpapar` | `app/app.R` |
+| Fasilitas kesehatan mana yang berada di zona bahaya tinggi? | `fn_faskes_terpapar` | `app/app.R` |
+| Bagaimana peringkat kecamatan menurut indeks bahaya? | `fn_ringkasan_kecamatan` | `app/app.R` |
+
+Definisi lengkapnya ada di `database/queries.sql` dan `database/create_tables.sql`.
+
 ## Layanan OGC
 
 Alamat layanan dibentuk dari `GEOSERVER_URL` dan `GEOSERVER_WS`:
@@ -153,24 +185,18 @@ Layer raster di GeoServer bernama `HAZARD_INDEX_*` (misalnya `HAZARD_INDEX_FLOOD
 
 ## Menguji Layanan OGC
 
-Skrip `uji_ogc_klien.R` menguji semua operasi layanan dari sisi klien.
+Layanan diuji dari sisi klien (R dan QGIS). Yang diuji: WMS GetCapabilities dan GetMap, WFS GetFeature (dengan dan tanpa filter CQL), WFS DescribeFeatureType, serta WCS GetCapabilities dan GetCoverage untuk semua raster.
 
-1. Pastikan GeoServer menyala
-2. Buka `Geoportal_Pacitan.Rproj` di RStudio
-3. Jalankan di Console:
-
-```r
-source("uji_ogc_klien.R")
-```
-
-Yang diuji: WMS GetCapabilities dan GetMap, WFS GetFeature (dengan dan tanpa filter CQL), WFS DescribeFeatureType, serta WCS GetCapabilities dan GetCoverage untuk semua raster. Hasilnya tersimpan di folder `hasil_klien/`, ringkasannya di `ringkasan_uji_klien_R.csv`.
+- Keluaran uji klien R: `docs/hasil_uji/hasil_klien/` (ringkasannya di `ringkasan_uji_klien_R.csv`)
+- Uji di QGIS: `docs/checklist_uji_layanan.md`
+- Uji kinerja (INSPIRE, batas 5 detik): `docs/hasil_uji/hasil_kinerja.csv` dan `ringkasan_kinerja.csv`
 
 ## Deploy ke Server
 
 1. Sediakan database online (misalnya Neon atau Supabase)
 2. Isi `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER`, `PGPASSWORD`, dan `PGSSLMODE=require` lewat environment variable atau secrets di server. File `.env` tidak ikut di-deploy
 3. Isi juga `GEOSERVER_URL` dan `GEOSERVER_WS` dengan alamat GeoServer yang bisa diakses dari internet
-4. Deploy folder project ini (sudah ada `manifest.json`)
+4. Deploy folder `app/` (file utama `app.R`, sudah ada `manifest.json`)
 
 ## Sumber Data
 
@@ -188,9 +214,11 @@ Yang diuji: WMS GetCapabilities dan GetMap, WFS GetFeature (dengan dan tanpa fil
 
 ## Memulihkan Database
 
-Buat database kosong bernama `Pacitan`, lalu:
+Buat database kosong bernama `Pacitan` dan aktifkan PostGIS, lalu pulihkan:
 
-    pg_restore -U postgres --no-owner -d Pacitan database/backup.dump
+    createdb -U postgres Pacitan
+    psql -U postgres -d Pacitan -c "CREATE EXTENSION postgis;"
+    pg_restore -U postgres --no-owner --no-privileges -d Pacitan database/backup.dump
 
 Kalau raster tidak tampil, jalankan:
 
